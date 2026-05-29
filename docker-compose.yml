@@ -1,0 +1,20 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://root:seecs%40123@postgres-c:5432/churn_db
+      DB_HOST: postgres-c
+      DB_PORT: "5432"
+      DB_USER: root
+      DB_PASSWORD: seecs@123
+    networks:
+      - churn-net
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+
+networks:
+  churn-net:
+    external: true

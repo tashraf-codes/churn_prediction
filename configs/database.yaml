@@ -1,0 +1,4 @@
+database:
+  url: postgresql+asyncpg://root:seecs%40123@localhost:5432/churn_db
+  echo: false
+  pool_size: 5

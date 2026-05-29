@@ -1,0 +1,22 @@
+models:
+  - name: logistic_regression
+  - name: random_forest
+  - name: svm
+  - name: gradient_boosting
+
+metrics:
+  primary: f1
+  secondary: roc_auc
+
+validation:
+  method: cross_validation
+  folds: 5
+
+tuning:
+  enabled: true
+  n_trials: 10
+  timeout: 300
+
+data:
+  path: data/telco.csv
+  target: Churn

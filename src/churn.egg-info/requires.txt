@@ -1,0 +1,15 @@
+pandas
+scikit-learn
+pydantic
+pyyaml
+optuna
+joblib
+pandera
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+asyncpg
+alembic
+plotly
+python-multipart
+aiofiles

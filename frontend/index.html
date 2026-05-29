@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Churn Prediction — Admin</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+/* ── Variables ─────────────────────────────────────────── */
+:root {
+  --primary:       #3b82f6;
+  --primary-dark:  #1d4ed8;
+  --primary-mid:   #6366f1;
+  --success:       #10b981;
+  --warning:       #f59e0b;
+  --danger:        #ef4444;
+  --info:          #06b6d4;
+  --bg:            #f0f4ff;
+  --surface:       #ffffff;
+  --border:        #e2e8f0;
+  --text:          #1e293b;
+  --muted:         #64748b;
+  --shadow-xs:     0 1px 3px rgba(15,23,42,.06);
+  --shadow-sm:     0 2px 8px rgba(15,23,42,.08);
+  --shadow:        0 4px 20px rgba(15,23,42,.10);
+  --shadow-lg:     0 8px 32px rgba(15,23,42,.14);
+  --r:             10px;
+  --r-sm:          6px;
+}
+
+/* ── Base ──────────────────────────────────────────────── */
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 0.875rem;
+}
+
+/* ── Navbar ────────────────────────────────────────────── */
+.app-nav {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #2563eb 100%);
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.75rem;
+  box-shadow: 0 2px 20px rgba(15,23,42,.40);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+.app-nav .brand {
+  display: flex; align-items: center; gap: .6rem;
+  color: #fff; font-size: 1.05rem; font-weight: 700; letter-spacing: -.3px;
+  text-decoration: none;
+}
+.brand-icon {
+  width: 32px; height: 32px; border-radius: 9px;
+  background: linear-gradient(135deg, #60a5fa, #a78bfa);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+.model-pill {
+  display: flex; align-items: center; gap: .45rem;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 20px; padding: .28rem .85rem;
+  font-size: .78rem; color: rgba(255,255,255,.85);
+  backdrop-filter: blur(4px);
+}
+.status-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+}
+.dot-ok  { background: #34d399; box-shadow: 0 0 6px #34d399; }
+.dot-err { background: #f87171; }
+
+/* ── Tab bar ───────────────────────────────────────────── */
+.tab-bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 1.75rem;
+  box-shadow: var(--shadow-xs);
+}
+.tab-bar .nav-link {
+  color: var(--muted);
+  border: none !important; border-radius: 0 !important;
+  padding: .85rem 1.1rem;
+  font-size: .84rem; font-weight: 500;
+  position: relative; transition: color .18s;
+}
+.tab-bar .nav-link:hover { color: var(--primary); background: none; }
+.tab-bar .nav-link.active {
+  color: var(--primary) !important;
+  background: none !important; font-weight: 600;
+}
+.tab-bar .nav-link.active::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, var(--primary), var(--primary-mid));
+  border-radius: 2px 2px 0 0;
+}
+
+/* ── Page wrapper ──────────────────────────────────────── */
+.page { padding: 1.75rem; }
+.tab-pane { padding: 0; }
+
+/* ── Cards ─────────────────────────────────────────────── */
+.card {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r) !important;
+  box-shadow: var(--shadow-xs) !important;
+  background: var(--surface) !important;
+  transition: box-shadow .2s, transform .2s;
+}
+.card:hover { box-shadow: var(--shadow-sm) !important; }
+.card-body { padding: 1.25rem !important; }
+.card-title { font-weight: 700; font-size: .88rem; color: var(--text); margin-bottom: 1rem !important; letter-spacing: -.1px; }
+
+/* Dashboard stat cards */
+.stat-card {
+  border: none !important; border-radius: var(--r) !important;
+  overflow: hidden; box-shadow: var(--shadow-sm) !important;
+  background: var(--surface) !important;
+  transition: transform .2s, box-shadow .2s;
+}
+.stat-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg) !important; }
+.stat-card .accent { height: 4px; }
+.sc0 .accent { background: linear-gradient(90deg,#3b82f6,#6366f1); }
+.sc1 .accent { background: linear-gradient(90deg,#10b981,#06b6d4); }
+.sc2 .accent { background: linear-gradient(90deg,#f59e0b,#ef4444); }
+.sc3 .accent { background: linear-gradient(90deg,#8b5cf6,#ec4899); }
+.stat-val  { font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1; letter-spacing: -1px; }
+.stat-lbl  { font-size: .75rem; color: var(--muted); margin-top: .25rem; font-weight: 500; text-transform: uppercase; letter-spacing: .4px; }
+
+/* ── Section heading ───────────────────────────────────── */
+.sec-title {
+  font-size: .7rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .7px; color: var(--muted);
+  margin-bottom: .75rem; padding-bottom: .5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Tables ─────────────────────────────────────────────── */
+.table { font-size: .81rem !important; }
+.table thead th {
+  background: #f8fafc !important; color: var(--muted) !important;
+  font-weight: 700 !important; font-size: .7rem !important;
+  text-transform: uppercase; letter-spacing: .5px;
+  border-bottom: 2px solid var(--border) !important;
+  padding: .55rem .75rem !important; white-space: nowrap;
+}
+.table tbody tr { transition: background .1s; }
+.table tbody tr:hover { background: #f5f8ff !important; }
+.tbl-wrap {
+  border: 1px solid var(--border);
+  border-radius: var(--r); overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+.tbl-wrap .table { margin-bottom: 0 !important; }
+
+/* ── Badges ─────────────────────────────────────────────── */
+.badge-train_test {
+  background: linear-gradient(135deg,#3b82f6,#6366f1);
+  color: #fff; font-weight: 500; padding: .3em .7em;
+  border-radius: 20px; font-size: .7rem; letter-spacing: .2px;
+}
+.badge-inference {
+  background: linear-gradient(135deg,#10b981,#06b6d4);
+  color: #fff; font-weight: 500; padding: .3em .7em;
+  border-radius: 20px; font-size: .7rem; letter-spacing: .2px;
+}
+
+/* ── Status pills ───────────────────────────────────────── */
+.status-running   { background:#e0f7fc; color:#0284c7; padding:.2em .6em; border-radius:20px; font-size:.73rem; font-weight:600; }
+.status-completed { background:#d1fae5; color:#065f46; padding:.2em .6em; border-radius:20px; font-size:.73rem; font-weight:600; }
+.status-failed    { background:#fee2e2; color:#991b1b; padding:.2em .6em; border-radius:20px; font-size:.73rem; font-weight:600; }
+.status-cancelled { background:#f1f5f9; color:#475569; padding:.2em .6em; border-radius:20px; font-size:.73rem; font-weight:600; }
+.status-pending   { background:#fef3c7; color:#92400e; padding:.2em .6em; border-radius:20px; font-size:.73rem; font-weight:600; }
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.btn { border-radius: var(--r-sm) !important; font-size: .82rem !important; transition: all .15s !important; font-weight: 500 !important; }
+.btn-primary {
+  background: linear-gradient(135deg,#3b82f6,#6366f1) !important;
+  border: none !important; box-shadow: 0 2px 8px rgba(59,130,246,.3) !important;
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg,#2563eb,#4f46e5) !important;
+  box-shadow: 0 4px 14px rgba(59,130,246,.4) !important; transform: translateY(-1px);
+}
+.btn-primary:disabled { opacity: .6 !important; transform: none !important; }
+.btn-danger  { background: linear-gradient(135deg,#ef4444,#dc2626) !important; border: none !important; }
+.btn-success { background: linear-gradient(135deg,#10b981,#059669) !important; border: none !important; }
+.btn-outline-primary  { color: var(--primary) !important; border-color: var(--primary) !important; }
+.btn-outline-primary:hover  { background: var(--primary) !important; color:#fff !important; }
+.btn-outline-success { color: var(--success) !important; border-color: var(--success) !important; }
+.btn-outline-success:hover  { background: var(--success) !important; color:#fff !important; }
+.btn-outline-danger  { color: var(--danger) !important; border-color: var(--danger) !important; }
+.btn-outline-danger:hover   { background: var(--danger) !important; color:#fff !important; }
+.btn-outline-secondary:hover { background: var(--muted) !important; color:#fff !important; border-color: var(--muted) !important; }
+
+/* ── Form controls ──────────────────────────────────────── */
+.form-control, .form-select, .input-group-text {
+  border-color: var(--border) !important;
+  border-radius: var(--r-sm) !important;
+  font-size: .83rem !important;
+  transition: border-color .18s, box-shadow .18s !important;
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px rgba(59,130,246,.14) !important;
+}
+.form-label { font-weight: 600; font-size: .78rem; color: var(--muted); margin-bottom: .28rem; text-transform: uppercase; letter-spacing: .35px; }
+
+/* ── Nav pills (inference sub-tabs) ─────────────────────── */
+.inf-tabs { gap: .25rem; }
+.inf-tabs .nav-link {
+  border-radius: var(--r-sm) !important;
+  color: var(--muted); font-weight: 500; font-size: .82rem; padding: .45rem 1rem;
+}
+.inf-tabs .nav-link.active {
+  background: linear-gradient(135deg,#3b82f6,#6366f1) !important;
+  color: #fff !important; box-shadow: 0 2px 8px rgba(59,130,246,.3);
+}
+.inf-tabs .nav-link:hover:not(.active) { background: #f0f4ff; color: var(--primary); }
+
+/* ── Plot box ───────────────────────────────────────────── */
+.plot-box {
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--r);
+  margin-bottom: 1.25rem; overflow: hidden; box-shadow: var(--shadow-xs);
+}
+.plot-label {
+  padding: .5rem .9rem;
+  background: linear-gradient(90deg,#f8fafc,#f0f4ff);
+  border-bottom: 1px solid var(--border);
+  font-size: .7rem; font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .6px;
+}
+
+/* ── Training log rows ──────────────────────────────────── */
+tr.log-running   { background: #eff6ff !important; }
+tr.log-done      { background: #f0fdf4 !important; }
+tr.log-timeout   { background: #fffbeb !important; }
+tr.log-cancelled { background: #f8fafc !important; }
+
+/* ── Stopwatch badge ────────────────────────────────────── */
+.sw-badge {
+  background: linear-gradient(135deg,#3b82f6,#6366f1);
+  color: #fff; border-radius: 20px; padding: .25em .8em;
+  font-size: .78rem; font-family: 'Cascadia Code','Consolas',monospace; font-weight: 600;
+}
+
+/* ── Inference result ───────────────────────────────────── */
+.result-yes {
+  background: linear-gradient(135deg,#fee2e2,#fecaca);
+  border: 1px solid #fca5a5; color: #991b1b;
+  border-radius: var(--r); padding: 1rem 1.25rem;
+}
+.result-no {
+  background: linear-gradient(135deg,#d1fae5,#a7f3d0);
+  border: 1px solid #6ee7b7; color: #065f46;
+  border-radius: var(--r); padding: 1rem 1.25rem;
+}
+
+/* ── Misc ───────────────────────────────────────────────── */
+pre { background: #f8fafc; padding: .75rem; border-radius: var(--r-sm); font-size: .78rem; border: 1px solid var(--border); max-height: 200px; overflow-y: auto; }
+code { background: #f0f4ff; color: var(--primary-mid); padding: .15em .4em; border-radius: 4px; font-size: .82em; }
+.font-monospace { font-family: 'Cascadia Code','Fira Code','Consolas',monospace !important; }
+.text-muted { color: var(--muted) !important; }
+.pagination-bar { display: flex; align-items: center; gap: .6rem; margin-top: .75rem; }
+.page-info { font-size: .8rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="app">
+  <nav class="app-nav">
+    <span class="brand">
+      <span class="brand-icon">⚡</span>
+      Churn Prediction
+    </span>
+    <div class="model-pill">
+      <span class="status-dot" :class="health.model_loaded ? 'dot-ok' : 'dot-err'"></span>
+      {{ health.model_loaded ? 'Model loaded' : 'No model' }}
+    </div>
+  </nav>
+
+  <div class="tab-bar">
+    <ul class="nav" id="mainTabs">
+      <li class="nav-item" v-for="t in tabs" :key="t.id">
+        <a class="nav-link" :class="{active: activeTab===t.id}" href="#" @click.prevent="switchTab(t.id)">{{ t.label }}</a>
+      </li>
+    </ul>
+  </div>
+
+  <div class="page">
+
+    <!-- DASHBOARD -->
+    <div v-if="activeTab==='dashboard'" class="tab-pane">
+      <div class="row g-3 mb-4">
+        <div class="col-md-3" v-for="(s, i) in dashCards" :key="s.label">
+          <div class="stat-card" :class="'sc'+i">
+            <div class="accent"></div>
+            <div class="card-body text-center py-3">
+              <div class="stat-val">{{ s.value }}</div>
+              <div class="stat-lbl">{{ s.label }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-if="latestJob" style="max-width:540px">
+        <div class="sec-title">Latest Training Job</div>
+        <div class="card">
+          <div class="card-body p-0" style="padding:0!important">
+            <table class="table table-sm mb-0">
+              <tbody>
+                <tr><td class="text-muted fw-600" style="width:120px;padding:.6rem 1rem">Job ID</td><td class="font-monospace small" style="padding:.6rem 1rem">{{ latestJob.job_id.slice(0,16) }}…</td></tr>
+                <tr><td class="text-muted" style="padding:.6rem 1rem">Status</td><td style="padding:.6rem 1rem"><span :class="'status-'+latestJob.status">{{ latestJob.status }}</span></td></tr>
+                <tr><td class="text-muted" style="padding:.6rem 1rem">Best Model</td><td style="padding:.6rem 1rem">{{ latestJob.best_model_name || '—' }}</td></tr>
+                <tr><td class="text-muted" style="padding:.6rem 1rem">Created</td><td class="small" style="padding:.6rem 1rem">{{ latestJob.created_at }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DATA -->
+    <div v-if="activeTab==='data'" class="tab-pane">
+      <div class="row g-3 mb-3">
+        <div class="col-auto">
+          <label class="form-label fw-bold">Upload CSV</label>
+          <input type="file" class="form-control form-control-sm" accept=".csv" @change="onFileChange">
+        </div>
+        <div class="col-auto d-flex align-items-end">
+          <button class="btn btn-sm btn-primary" @click="uploadCsv" :disabled="!selectedFile || uploading">
+            {{ uploading ? 'Uploading…' : 'Upload' }}
+          </button>
+        </div>
+        <div class="col-auto d-flex align-items-end" v-if="uploadMsg">
+          <span class="text-success small">{{ uploadMsg }}</span>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3 align-items-end">
+        <div class="col-auto">
+          <label class="form-label fw-bold">Auto-Split</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text">Inference %</span>
+            <input type="number" class="form-control" v-model.number="autoSplitPct" min="1" max="50" style="width:70px">
+            <button class="btn btn-outline-secondary" @click="autoSplit">Apply</button>
+          </div>
+        </div>
+        <div class="col-auto">
+          <label class="form-label fw-bold">Filter by split</label>
+          <select class="form-select form-select-sm" v-model="dataFilter" @change="dataPage=0; loadDataRows()">
+            <option value="">All</option>
+
+            <option value="train_test">Train/Test</option>
+            <option value="inference">Inference</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label class="form-label fw-bold">SQL Filter</label>
+          <div class="input-group input-group-sm">
+            <input type="text" class="form-control" v-model="dataSql" placeholder="SELECT * FROM customer_data WHERE tenure > 10" style="width:350px">
+            <button class="btn btn-outline-primary" @click="runDataSql">Run</button>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="selectedRows.length" class="mb-2">
+        <span class="me-2 small">{{ selectedRows.length }} selected</span>
+        <button class="btn btn-sm btn-outline-primary me-1" @click="bulkSetSplit('train_test')">→ Train/Test</button>
+        <button class="btn btn-sm btn-outline-success me-1" @click="bulkSetSplit('inference')">→ Inference</button>
+      </div>
+
+      <div class="tbl-wrap" style="max-height:500px; overflow:auto">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="sticky-top">
+            <tr>
+              <th><input type="checkbox" @change="toggleAll" :checked="allSelected"></th>
+              <th v-for="col in dataColumns" :key="col">{{ col }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in dataRows" :key="r.customer_id">
+              <td><input type="checkbox" :value="r.customer_id" v-model="selectedRows"></td>
+              <td v-for="col in dataColumns" :key="col">
+                <span v-if="col==='split'" :class="'badge-'+r[col]">{{ r[col] }}</span>
+                <span v-else>{{ r[col] }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination-bar">
+        <button class="btn btn-sm btn-outline-secondary" @click="pageData(-1)" :disabled="dataPage===0">← Prev</button>
+        <span class="page-info">Page {{ dataPage+1 }} of {{ Math.ceil(dataTotalRows / 100) || 1 }} · {{ dataTotalRows }} rows</span>
+        <button class="btn btn-sm btn-outline-secondary" @click="pageData(1)" :disabled="(dataPage+1)*100 >= dataTotalRows">Next →</button>
+      </div>
+    </div>
+
+    <!-- TRAINING -->
+    <div v-if="activeTab==='training'" class="tab-pane">
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <div class="card">
+            <div class="card-body">
+              <h6 class="card-title">New Training Run</h6>
+              <div class="mb-2">
+                <label class="form-label small">Models</label>
+                <div v-for="m in availableModels" :key="m" class="form-check form-check-inline">
+                  <input class="form-check-input" type="checkbox" :value="m" v-model="trainReq.models">
+                  <label class="form-check-label small">{{ m }}</label>
+                </div>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col">
+                  <label class="form-label small">Optuna Trials</label>
+                  <input type="number" class="form-control form-control-sm" v-model.number="trainReq.n_trials" min="0">
+                </div>
+                <div class="col">
+                  <label class="form-label small">Timeout (s)</label>
+                  <input type="number" class="form-control form-control-sm" v-model.number="trainReq.timeout" min="30">
+                </div>
+                <div class="col">
+                  <label class="form-label small">CV Folds</label>
+                  <input type="number" class="form-control form-control-sm" v-model.number="trainReq.folds" min="2">
+                </div>
+              </div>
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" v-model="trainReq.tuning_enabled">
+                <label class="form-check-label small">Enable Hyperparameter Tuning</label>
+              </div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-primary" @click="startTraining" :disabled="trainingRunning">
+                  {{ trainingRunning ? 'Running…' : 'Start Training' }}
+                </button>
+                <button class="btn btn-sm btn-danger" v-if="trainingRunning && activeJobId" @click="cancelTraining">Cancel</button>
+              </div>
+              <div v-if="trainMsg" class="mt-2 small" :class="trainMsgErr ? 'text-danger' : 'text-success'">{{ trainMsg }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Training Log -->
+        <div class="col-md-8" v-if="trainingRunning || trainingLogs.length">
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex align-items-center mb-2 gap-3">
+                <h6 class="card-title mb-0">Training Log</h6>
+                <span v-if="trainingRunning" class="sw-badge">⏱ {{ formatElapsed(globalElapsed) }}</span>
+                <button v-if="!trainingRunning && trainingLogs.length" class="btn btn-xs btn-sm btn-outline-secondary ms-auto" @click="trainingLogs = []">Clear</button>
+              </div>
+              <table class="table table-sm mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width:24px"></th>
+                    <th>Model</th>
+                    <th>Trials</th>
+                    <th>Time</th>
+                    <th>Score</th>
+                    <th>Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="log in trainingLogs" :key="log.model"
+                      :class="log.status==='done'?'log-done': log.status==='timeout'?'log-timeout': log.status==='cancelled'?'log-cancelled': log.status==='running'?'log-running':''">
+                    <td class="text-center">
+                      <span v-if="log.status==='running'">
+                        <span class="spinner-border spinner-border-sm text-primary" style="width:12px;height:12px"></span>
+                      </span>
+                      <span v-else-if="log.status==='done'">✓</span>
+                      <span v-else-if="log.status==='timeout'">⚠</span>
+                      <span v-else-if="log.status==='cancelled'">✕</span>
+                    </td>
+                    <td class="font-monospace small">{{ log.model }}</td>
+                    <td class="small">
+                      <span v-if="log.trials_requested > 0">
+                        {{ log.trials_done }}/{{ log.trials_requested }}
+                      </span>
+                      <span v-else class="text-muted">—</span>
+                    </td>
+                    <td class="font-monospace small">
+                      <span v-if="log.status==='running'">{{ formatElapsed(modelElapsed) }}</span>
+                      <span v-else>{{ formatElapsed(log.elapsed) }}</span>
+                    </td>
+                    <td class="small">
+                      <span v-if="log.score !== null">{{ log.score.toFixed(4) }}</span>
+                      <span v-else class="text-muted">—</span>
+                    </td>
+                    <td class="small text-muted">
+                      <span v-if="log.status==='timeout'">timed out</span>
+                      <span v-else-if="log.status==='cancelled'">cancelled</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-title mt-2">Job History</div>
+      <div class="tbl-wrap">
+      <table class="table table-sm table-hover mb-0">
+        <thead>
+          <tr><th>Job ID</th><th>Status</th><th>Best Model</th><th>Created</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="j in trainingJobs" :key="j.job_id">
+            <td class="font-monospace small">{{ j.job_id.slice(0,8) }}…</td>
+            <td><span :class="'status-'+j.status">{{ j.status }}</span></td>
+            <td>{{ j.best_model_name || '—' }}</td>
+            <td class="small">{{ j.created_at }}</td>
+            <td>
+              <button class="btn btn-xs btn-outline-secondary btn-sm me-1" @click="loadJobDetail(j.job_id)">Details</button>
+              <button class="btn btn-xs btn-outline-danger btn-sm" @click="deleteJob(j.job_id)">Delete</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+
+      <div v-if="jobDetail" class="mt-3">
+        <div class="sec-title">Job {{ jobDetail.job_id.slice(0,8) }}… <span :class="'status-'+jobDetail.status">{{ jobDetail.status }}</span></div>
+        <div v-if="jobDetail.error_message" class="alert alert-danger small py-2">{{ jobDetail.error_message }}</div>
+        <div v-if="!jobDetail.runs.length && !jobDetail.error_message" class="text-muted small">No model runs recorded yet.</div>
+        <div v-if="jobDetail.runs.length" class="tbl-wrap">
+        <table class="table table-sm table-hover mb-0">
+          <thead>
+            <tr><th>Model</th><th>Metrics</th><th>Active</th><th>Plots</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in jobDetail.runs" :key="r.id">
+              <td>{{ r.model_name }}</td>
+              <td class="small font-monospace">{{ JSON.stringify(r.metrics) }}</td>
+              <td class="text-center">
+                <span v-if="r.is_active" style="color:var(--success)">●</span>
+                <span v-else style="color:var(--border)">●</span>
+              </td>
+              <td>
+                <button v-if="r.has_plots" class="btn btn-xs btn-sm btn-outline-secondary" @click="showPlots(r.id)">Plots</button>
+                <span v-else class="text-muted small">—</span>
+              </td>
+              <td>
+                <button class="btn btn-xs btn-sm btn-outline-success me-1" @click="activateModel(r.id)">Activate</button>
+                <button class="btn btn-xs btn-sm btn-outline-danger" @click="deleteRun(r.id)">Delete</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div v-if="plotData && plotData.plots" class="mt-3">
+        <div class="sec-title">Optuna Plots — {{ plotData.model_name }}</div>
+        <div v-for="(json, key) in plotData.plots" :key="key" class="plot-box">
+          <div class="plot-label">{{ key.replace(/_/g,' ') }}</div>
+          <div :id="'plot-'+key" style="height:450px;padding:.5rem"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODELS -->
+    <div v-if="activeTab==='models'" class="tab-pane">
+      <button class="btn btn-sm btn-outline-secondary mb-3" @click="loadRuns">↻ Refresh</button>
+      <div class="tbl-wrap mb-4">
+      <table class="table table-sm table-hover mb-0">
+        <thead>
+          <tr><th>ID</th><th>Job</th><th>Model</th><th>Metrics</th><th>Active</th><th>Artifact</th><th>Created</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in allRuns" :key="r.id" :class="r.is_active ? 'table-success' : ''">
+            <td>{{ r.id }}</td>
+            <td class="font-monospace small">{{ r.job_id.slice(0,8) }}…</td>
+            <td>{{ r.model_name }}</td>
+            <td class="small">{{ JSON.stringify(r.metrics) }}</td>
+            <td class="text-center">
+              <span v-if="r.is_active" style="color:#198754;font-size:1.1rem" title="Active">●</span>
+              <span v-else style="color:#adb5bd;font-size:1.1rem" title="Inactive">●</span>
+            </td>
+            <td class="small">{{ r.artifact_path }}</td>
+            <td class="small">{{ r.created_at }}</td>
+            <td>
+              <button class="btn btn-sm btn-outline-success me-1" @click="activateModel(r.id)">Activate</button>
+              <button v-if="r.has_plots" class="btn btn-sm btn-outline-secondary me-1" @click="showModelsPlots(r.id)">Plots</button>
+              <button class="btn btn-sm btn-outline-danger" @click="deleteRun(r.id)">Delete</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+
+      <div v-if="modelsPlotData && modelsPlotData.plots" class="mt-3">
+        <div class="sec-title">
+          Optuna Plots — {{ modelsPlotData.model_name }}
+          <span v-if="modelsPlotIsActive" class="ms-2" style="color:var(--success);font-weight:700;text-transform:none;letter-spacing:0">(ACTIVE)</span>
+        </div>
+        <div v-for="(json, key) in modelsPlotData.plots" :key="key" class="plot-box">
+          <div class="plot-label">{{ key.replace(/_/g,' ') }}</div>
+          <div :id="'plot2-'+key" style="height:450px;padding:.5rem"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INFERENCE -->
+    <div v-if="activeTab==='inference'" class="tab-pane">
+      <ul class="nav inf-tabs mb-4">
+        <li class="nav-item">
+          <a class="nav-link" :class="{active: inferenceMode==='single'}" href="#" @click.prevent="inferenceMode='single'; loadRandomInferenceCustomer()">Single Prediction</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" :class="{active: inferenceMode==='batch_db'}" href="#" @click.prevent="inferenceMode='batch_db'; loadInferenceRows()">Batch from DB</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" :class="{active: inferenceMode==='batch_upload'}" href="#" @click.prevent="inferenceMode='batch_upload'">Batch Upload</a>
+        </li>
+      </ul>
+
+      <!-- SINGLE -->
+      <div v-if="inferenceMode==='single'">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span v-if="singleCustomerId" class="badge bg-secondary font-monospace">{{ singleCustomerId }}</span>
+          <button class="btn btn-sm btn-outline-secondary" @click="loadRandomInferenceCustomer">Randomize</button>
+        </div>
+        <div class="row g-2" style="max-width:700px">
+          <div class="col-md-4" v-for="f in singleFields" :key="f.name">
+            <label class="form-label small">{{ f.name }}</label>
+            <input :type="f.type" class="form-control form-control-sm" v-model="singleForm[f.name]">
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary mt-3" @click="predictSingle">Predict</button>
+        <div v-if="singleResult" class="mt-3 d-inline-block" :class="singleResult.prediction==='Yes' ? 'result-yes' : 'result-no'">
+          <strong>Churn: {{ singleResult.prediction }}</strong>
+          <span v-if="singleResult.probability != null" class="ms-3">Probability: {{ (singleResult.probability*100).toFixed(1) }}%</span>
+        </div>
+      </div>
+
+      <!-- BATCH DB -->
+      <div v-if="inferenceMode==='batch_db'">
+        <div class="mb-2">
+          <label class="form-label small fw-bold">Customer Query</label>
+          <div class="input-group input-group-sm">
+            <textarea class="form-control font-monospace" v-model="inferenceSql" rows="2" style="width:560px; resize:none; font-size:0.78rem"></textarea>
+            <button class="btn btn-outline-primary" @click="loadInferenceRows">Run</button>
+            <button class="btn btn-outline-secondary" @click="resetInferenceSql" title="Reset to 48 random">Reset</button>
+          </div>
+          <div class="mt-1 small text-muted">Query must include <code>split = 'inference'</code>. Use LIMIT to control batch size.</div>
+        </div>
+        <div class="mb-2 d-flex gap-2 align-items-center">
+          <span class="small">{{ inferenceRows.length }} customers loaded</span>
+          <input type="checkbox" @change="toggleAllInference" :checked="allInferenceSelected">
+          <span class="small">Select all</span>
+          <button class="btn btn-sm btn-primary ms-2" @click="runBatchDb" :disabled="selectedInference.length===0">
+            Run Batch ({{ selectedInference.length }} selected)
+          </button>
+        </div>
+        <div class="tbl-wrap" style="max-height:420px; overflow:auto">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="sticky-top">
+              <tr>
+                <th></th>
+                <th v-for="col in inferenceColumns" :key="col">{{ col }}</th>
+                <th v-if="batchDbResults.length">Prediction</th>
+                <th v-if="batchDbResults.length">Probability</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in inferenceRows" :key="r.customer_id">
+                <td><input type="checkbox" :value="r.customer_id" v-model="selectedInference"></td>
+                <td v-for="col in inferenceColumns" :key="col">{{ r[col] }}</td>
+                <td v-if="batchDbResults.length">
+                  <span v-if="batchResultMap[r.customer_id]" :class="batchResultMap[r.customer_id].prediction==='Yes' ? 'text-danger fw-bold' : 'text-success fw-bold'">
+                    {{ batchResultMap[r.customer_id].prediction }}
+                  </span>
+                </td>
+                <td v-if="batchDbResults.length">
+                  <span v-if="batchResultMap[r.customer_id] && batchResultMap[r.customer_id].probability != null">
+                    {{ (batchResultMap[r.customer_id].probability*100).toFixed(1) }}%
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BATCH UPLOAD -->
+      <div v-if="inferenceMode==='batch_upload'">
+        <input type="file" class="form-control form-control-sm mb-2" accept=".csv" @change="onBatchFileChange" style="max-width:400px">
+        <button class="btn btn-sm btn-primary" @click="runBatchUpload" :disabled="!batchFile">Run Predictions</button>
+        <div v-if="batchUploadResults.length" class="mt-3">
+          <div class="page-info mb-2">{{ batchUploadResults.length }} predictions</div>
+          <div class="tbl-wrap" style="max-height:400px; overflow-y:auto">
+            <table class="table table-sm table-hover mb-0">
+              <thead class="sticky-top"><tr><th>customer_id</th><th>Prediction</th><th>Probability</th></tr></thead>
+              <tbody>
+                <tr v-for="r in batchUploadResults" :key="r.customer_id">
+                  <td class="font-monospace small">{{ r.customer_id }}</td>
+                  <td :class="r.prediction==='Yes' ? 'text-danger fw-bold' : 'text-success fw-bold'">{{ r.prediction }}</td>
+                  <td>{{ r.probability != null ? (r.probability*100).toFixed(1)+'%' : '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DB TABLES -->
+    <div v-if="activeTab==='tables'" class="tab-pane">
+      <div class="row g-3 mb-3 align-items-end">
+        <div class="col-auto">
+          <label class="form-label small fw-bold">Table</label>
+          <select class="form-select form-select-sm" v-model="selectedTable" @change="loadTable">
+            <option v-for="t in dbTables" :key="t" :value="t">{{ t }}</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label class="form-label small fw-bold">SQL Query</label>
+          <div class="input-group input-group-sm">
+            <textarea class="form-control" v-model="tableSql" rows="1" style="width:400px; resize:none"></textarea>
+            <button class="btn btn-outline-primary" @click="runTableSql">Run</button>
+            <button v-if="tableActiveSql" class="btn btn-outline-secondary" @click="loadTable" title="Clear SQL and reset">✕</button>
+          </div>
+          <div v-if="tableActiveSql" class="mt-1 small text-primary">Custom query active — pagination applies to this query</div>
+        </div>
+      </div>
+      <div v-if="tableData.rows">
+        <div class="page-info mb-2">{{ tableData.total }} total rows · showing {{ tableData.rows.length }}</div>
+        <div class="tbl-wrap" style="max-height:500px; overflow-y:auto">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="sticky-top">
+            <tr><th v-for="c in tableData.columns" :key="c">{{ c }}</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, i) in tableData.rows" :key="i">
+              <td v-for="c in tableData.columns" :key="c" class="small">{{ row[c] }}</td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+        <div class="pagination-bar">
+          <button class="btn btn-sm btn-outline-secondary" @click="pageTable(-1)" :disabled="tablePage===0">← Prev</button>
+          <span class="page-info">Page {{ tablePage+1 }} of {{ Math.ceil(tableData.total / 100) || 1 }} · {{ tableData.total }} rows</span>
+          <button class="btn btn-sm btn-outline-secondary" @click="pageTable(1)" :disabled="(tablePage+1)*100 >= tableData.total">Next →</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- page -->
+</div><!-- app -->
+
+<script>
+const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
+
+createApp({
+  setup() {
+    const tabs = [
+      {id:'dashboard', label:'Dashboard'},
+      {id:'data', label:'Data'},
+      {id:'training', label:'Training'},
+      {id:'models', label:'Models'},
+      {id:'inference', label:'Inference'},
+      {id:'tables', label:'DB Tables'},
+    ];
+    const activeTab = ref('dashboard');
+
+    // --- health ---
+    const health = reactive({model_loaded: false});
+
+    // --- dashboard ---
+    const dashCards = ref([]);
+    const latestJob = ref(null);
+
+    async function loadDashboard() {
+      try {
+        const [h, s, jobs] = await Promise.all([
+          axios.get('/api/health'),
+          axios.get('/api/data/summary'),
+          axios.get('/api/training/jobs'),
+        ]);
+        health.model_loaded = h.data.model_loaded;
+        const by = s.data.by_split || {};
+        dashCards.value = [
+          {label: 'Total Customers', value: s.data.total || 0},
+          {label: 'Train/Test', value: by.train_test || 0},
+          {label: 'Inference', value: by.inference || 0},
+        ];
+        latestJob.value = jobs.data[0] || null;
+      } catch(e) {}
+    }
+
+    // --- data ---
+    const selectedFile = ref(null);
+    const uploading = ref(false);
+    const uploadMsg = ref('');
+    const dataFilter = ref('');
+    const dataSql = ref('');
+    const dataRows = ref([]);
+    const dataTotalRows = ref(0);
+    const dataPage = ref(0);
+    const dataPageSize = 100;
+    const selectedRows = ref([]);
+    const autoSplitPct = ref(10);
+
+    function onFileChange(e) { selectedFile.value = e.target.files[0]; }
+
+    async function uploadCsv() {
+      if (!selectedFile.value) return;
+      uploading.value = true; uploadMsg.value = '';
+      const fd = new FormData();
+      fd.append('file', selectedFile.value);
+      try {
+        const r = await axios.post('/api/data/upload', fd);
+        uploadMsg.value = `Inserted ${r.data.inserted} rows`;
+        await loadDataRows();
+        await loadDashboard();
+      } catch(e) {
+        uploadMsg.value = e.response?.data?.detail || 'Upload failed';
+      }
+      uploading.value = false;
+    }
+
+    const sqlMode = ref(false);
+    const activeSql = ref('');
+
+    function _baseQuery() {
+      return activeSql.value.trim().replace(/\s+limit\s+\d+(\s+offset\s+\d+)?$/i, '').trim();
+    }
+
+    async function loadDataRows() {
+      sqlMode.value = false;
+      activeSql.value = '';
+      try {
+        const r = await axios.get('/api/data/rows', {params: {
+          split: dataFilter.value || undefined,
+          limit: dataPageSize,
+          offset: dataPage.value * dataPageSize,
+        }});
+        dataRows.value = r.data.rows;
+        dataTotalRows.value = r.data.total;
+        selectedRows.value = [];
+      } catch(e) {}
+    }
+
+    async function runDataSql() {
+      if (!dataSql.value.trim()) return;
+      activeSql.value = dataSql.value.trim();
+      sqlMode.value = true;
+      dataPage.value = 0;
+      await _fetchSqlPage();
+    }
+
+    async function _fetchSqlPage() {
+      try {
+        const r = await axios.post('/api/tables/query', {
+          sql: _baseQuery(),
+          limit: 100,
+          offset: dataPage.value * 100,
+        });
+        dataRows.value = r.data.rows;
+        dataTotalRows.value = r.data.total;
+        selectedRows.value = [];
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Query failed');
+      }
+    }
+
+    async function pageData(dir) {
+      dataPage.value += dir;
+      if (sqlMode.value) await _fetchSqlPage();
+      else await loadDataRows();
+    }
+
+    const allSelected = computed(() => selectedRows.value.length === dataRows.value.length && dataRows.value.length > 0);
+    function toggleAll(e) {
+      selectedRows.value = e.target.checked ? dataRows.value.map(r => r.customer_id) : [];
+    }
+
+    async function bulkSetSplit(split) {
+      if (!selectedRows.value.length) return;
+      await axios.post('/api/data/split/update', {customer_ids: selectedRows.value, split});
+      await loadDataRows();
+      await loadDashboard();
+    }
+
+    async function autoSplit() {
+      try {
+        const r = await axios.post('/api/data/split/auto', {inference_pct: autoSplitPct.value});
+        uploadMsg.value = `Auto-split: ${r.data.train_test} train/test, ${r.data.inference} inference`;
+        await loadDataRows();
+        await loadDashboard();
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Auto-split failed');
+      }
+    }
+
+    // --- training ---
+    const availableModels = ['logistic_regression', 'random_forest', 'svm', 'gradient_boosting'];
+    const trainReq = reactive({models: ['logistic_regression', 'random_forest'], n_trials: 10, timeout: 300, folds: 5, tuning_enabled: true});
+    const trainingRunning = ref(false);
+    const activeJobId = ref(null);
+    const trainingJobs = ref([]);
+    const jobDetail = ref(null);
+    const plotData = ref(null);
+    const trainMsg = ref('');
+    const trainMsgErr = ref(false);
+    const trainingLogs = ref([]);
+    const globalElapsed = ref(0);
+    const modelElapsed = ref(0);
+    let pollTimer = null;
+    let stopwatchTimer = null;
+    let _jobStartTime = 0;
+    let _modelStartTime = 0;
+
+    function formatElapsed(sec) {
+      const s = Math.floor(sec);
+      const m = Math.floor(s / 60);
+      return m > 0 ? `${m}m ${s % 60}s` : `${s}s`;
+    }
+
+    async function startTraining() {
+      try {
+        const r = await axios.post('/api/training/run', trainReq);
+        activeJobId.value = r.data.job_id;
+        trainingRunning.value = true;
+        trainingLogs.value = [];
+        trainMsg.value = `Job started: ${r.data.job_id.slice(0,8)}…`;
+        trainMsgErr.value = false;
+        _jobStartTime = Date.now();
+        _modelStartTime = Date.now();
+        if (stopwatchTimer) clearInterval(stopwatchTimer);
+        stopwatchTimer = setInterval(() => {
+          globalElapsed.value = (Date.now() - _jobStartTime) / 1000;
+          const running = trainingLogs.value.find(l => l.status === 'running');
+          modelElapsed.value = running ? (Date.now() - _modelStartTime) / 1000 : 0;
+        }, 500);
+        pollTraining();
+      } catch(e) {
+        trainMsg.value = e.response?.data?.detail || 'Failed to start';
+        trainMsgErr.value = true;
+      }
+    }
+
+    function pollTraining() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        // fetch logs
+        if (activeJobId.value) {
+          try {
+            const lr = await axios.get(`/api/training/jobs/${activeJobId.value}/logs`);
+            const newLogs = lr.data.logs || [];
+            // detect model switch — reset model stopwatch when current running model changes
+            const prevRunning = trainingLogs.value.find(l => l.status === 'running');
+            const nextRunning = newLogs.find(l => l.status === 'running');
+            if (nextRunning && (!prevRunning || prevRunning.model !== nextRunning.model)) {
+              _modelStartTime = Date.now();
+            }
+            trainingLogs.value = newLogs;
+          } catch(e) {}
+        }
+        await loadJobs();
+        const job = trainingJobs.value.find(j => j.job_id === activeJobId.value);
+        if (job && ['completed','failed','cancelled'].includes(job.status)) {
+          trainingRunning.value = false;
+          clearInterval(pollTimer);
+          clearInterval(stopwatchTimer);
+          // final log fetch so the last model's result is visible
+          try {
+            const lr = await axios.get(`/api/training/jobs/${activeJobId.value}/logs`);
+            if (lr.data.logs && lr.data.logs.length) trainingLogs.value = lr.data.logs;
+          } catch(e) {}
+          if (job.status === 'completed') {
+            trainMsg.value = `Done! Best model: ${job.best_model_name}`;
+            await loadDashboard();
+            await loadRuns();
+          } else {
+            trainMsg.value = `Job ${job.status}`;
+            trainMsgErr.value = job.status !== 'cancelled';
+          }
+        }
+      }, 1500);
+    }
+
+    async function cancelTraining() {
+      if (!activeJobId.value) return;
+      await axios.post(`/api/training/cancel/${activeJobId.value}`);
+      trainMsg.value = 'Cancel signal sent…';
+    }
+
+    async function loadJobs() {
+      const r = await axios.get('/api/training/jobs');
+      trainingJobs.value = r.data;
+    }
+
+    async function loadJobDetail(jobId) {
+      const r = await axios.get(`/api/training/jobs/${jobId}`);
+      jobDetail.value = r.data;
+      plotData.value = null;
+    }
+
+    async function showPlots(runId) {
+      const r = await axios.get(`/api/training/runs/${runId}/plots`);
+      plotData.value = r.data;
+      await nextTick();
+      renderPlots(r.data.plots, 'plot-');
+    }
+
+    const _plotConfig = {displayModeBar: false, responsive: true};
+
+    function renderPlots(plots, prefix) {
+      for (const [key, json] of Object.entries(plots || {})) {
+        const el = document.getElementById(prefix + key);
+        if (el) {
+          try {
+            const fig = JSON.parse(json);
+            Plotly.react(el, fig.data, fig.layout, _plotConfig);
+          } catch(e) {}
+        }
+      }
+    }
+
+    async function activateModel(runId) {
+      try {
+        await axios.post(`/api/training/runs/${runId}/activate`);
+        health.model_loaded = true;
+        await loadRuns();
+        if (jobDetail.value) await loadJobDetail(jobDetail.value.job_id);
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Activation failed');
+      }
+    }
+
+    // --- models ---
+    const allRuns = ref([]);
+    const modelsPlotData = ref(null);
+    const modelsPlotRunId = ref(null);
+    const modelsPlotIsActive = computed(() => {
+      if (!modelsPlotRunId.value || !allRuns.value.length) return false;
+      const run = allRuns.value.find(r => r.id === modelsPlotRunId.value);
+      return run ? run.is_active : false;
+    });
+
+    async function showModelsPlots(runId) {
+      const r = await axios.get(`/api/training/runs/${runId}/plots`);
+      modelsPlotData.value = r.data;
+      modelsPlotRunId.value = runId;
+      await nextTick();
+      renderPlots(r.data.plots, 'plot2-');
+    }
+
+    async function autoShowActivePlots() {
+      const active = allRuns.value.find(r => r.is_active && r.has_plots);
+      if (active) {
+        await showModelsPlots(active.id);
+      } else {
+        modelsPlotData.value = null;
+        modelsPlotRunId.value = null;
+      }
+    }
+
+    function switchTab(id) {
+      activeTab.value = id;
+      if (id === 'models') autoShowActivePlots();
+    }
+
+    async function loadRuns() {
+      const r = await axios.get('/api/training/runs');
+      allRuns.value = r.data;
+      if (activeTab.value === 'models') await autoShowActivePlots();
+    }
+
+    async function deleteRun(runId) {
+      if (!confirm('Delete this model run and its artifact file?')) return;
+      try {
+        await axios.delete(`/api/training/runs/${runId}`);
+        await loadRuns();
+        if (jobDetail.value) await loadJobDetail(jobDetail.value.job_id);
+        if (modelsPlotRunId.value === runId) { modelsPlotData.value = null; modelsPlotRunId.value = null; }
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Delete failed');
+      }
+    }
+
+    async function deleteJob(jobId) {
+      if (!confirm('Delete this job and all its model runs and artifact files?')) return;
+      try {
+        await axios.delete(`/api/training/jobs/${jobId}`);
+        await loadJobs();
+        await loadRuns();
+        if (jobDetail.value?.job_id === jobId) jobDetail.value = null;
+        modelsPlotData.value = null; modelsPlotRunId.value = null;
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Delete failed');
+      }
+    }
+
+    // --- inference ---
+    const inferenceMode = ref('single');
+    const singleFields = [
+      {name:'tenure', type:'number'},
+      {name:'MonthlyCharges', type:'number'},
+      {name:'TotalCharges', type:'number'},
+      {name:'gender', type:'text'},
+      {name:'SeniorCitizen', type:'number'},
+      {name:'Partner', type:'text'},
+      {name:'Dependents', type:'text'},
+      {name:'PhoneService', type:'text'},
+      {name:'MultipleLines', type:'text'},
+      {name:'InternetService', type:'text'},
+      {name:'OnlineSecurity', type:'text'},
+      {name:'OnlineBackup', type:'text'},
+      {name:'DeviceProtection', type:'text'},
+      {name:'TechSupport', type:'text'},
+      {name:'StreamingTV', type:'text'},
+      {name:'StreamingMovies', type:'text'},
+      {name:'Contract', type:'text'},
+      {name:'PaperlessBilling', type:'text'},
+      {name:'PaymentMethod', type:'text'},
+    ];
+    const singleForm = reactive({
+      tenure: 12, MonthlyCharges: 50.0, TotalCharges: 600.0,
+      gender: '', SeniorCitizen: 0, Partner: '', Dependents: '',
+      PhoneService: '', MultipleLines: '', InternetService: '',
+      OnlineSecurity: '', OnlineBackup: '', DeviceProtection: '',
+      TechSupport: '', StreamingTV: '', StreamingMovies: '',
+      Contract: '', PaperlessBilling: '', PaymentMethod: '',
+    });
+    const singleResult = ref(null);
+    const singleCustomerId = ref('');
+
+    const _DB_TO_FORM = {
+      monthly_charges: 'MonthlyCharges', total_charges: 'TotalCharges',
+      senior_citizen: 'SeniorCitizen', partner: 'Partner', dependents: 'Dependents',
+      phone_service: 'PhoneService', multiple_lines: 'MultipleLines',
+      internet_service: 'InternetService', online_security: 'OnlineSecurity',
+      online_backup: 'OnlineBackup', device_protection: 'DeviceProtection',
+      tech_support: 'TechSupport', streaming_tv: 'StreamingTV',
+      streaming_movies: 'StreamingMovies', contract: 'Contract',
+      paperless_billing: 'PaperlessBilling', payment_method: 'PaymentMethod',
+    };
+
+    async function loadRandomInferenceCustomer() {
+      try {
+        const r = await axios.post('/api/tables/query', {
+          sql: "SELECT * FROM (SELECT * FROM customer_data WHERE split = 'inference' ORDER BY RANDOM() LIMIT 1) AS _q",
+          limit: 1, offset: 0,
+        });
+        if (!r.data.rows || !r.data.rows.length) return;
+        const row = r.data.rows[0];
+        singleCustomerId.value = row.customer_id || '';
+        singleResult.value = null;
+        for (const [dbCol, val] of Object.entries(row)) {
+          const key = _DB_TO_FORM[dbCol] || dbCol;
+          if (key in singleForm) singleForm[key] = val ?? singleForm[key];
+        }
+      } catch(e) {}
+    }
+
+    const inferenceRows = ref([]);
+    const selectedInference = ref([]);
+    const batchDbResults = ref([]);
+    const batchResultMap = computed(() => {
+      const m = {};
+      batchDbResults.value.forEach(r => { m[r.customer_id] = r; });
+      return m;
+    });
+    const batchFile = ref(null);
+    const batchUploadResults = ref([]);
+
+    const _DEFAULT_INFERENCE_SQL = `SELECT * FROM customer_data WHERE split = 'inference' ORDER BY RANDOM() LIMIT 48`;
+    const inferenceSql = ref(_DEFAULT_INFERENCE_SQL);
+
+    const SKIP_COLS = new Set(['id', 'created_at']);
+    const dataColumns = computed(() => {
+      if (!dataRows.value.length) return [];
+      return Object.keys(dataRows.value[0]).filter(k => !SKIP_COLS.has(k));
+    });
+    const inferenceColumns = computed(() => {
+      if (!inferenceRows.value.length) return [];
+      return Object.keys(inferenceRows.value[0]).filter(k => !SKIP_COLS.has(k) && k !== 'split');
+    });
+
+    const allInferenceSelected = computed(() =>
+      selectedInference.value.length === inferenceRows.value.length && inferenceRows.value.length > 0
+    );
+    function toggleAllInference(e) {
+      selectedInference.value = e.target.checked ? inferenceRows.value.map(r => r.customer_id) : [];
+    }
+
+    async function predictSingle() {
+      try {
+        const r = await axios.post('/api/inference/single', singleForm);
+        singleResult.value = r.data;
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Prediction failed');
+      }
+    }
+
+    async function loadInferenceRows() {
+      selectedInference.value = [];
+      batchDbResults.value = [];
+      try {
+        // Wrap user SQL in a subquery so any inner LIMIT is respected
+        // before the endpoint appends its own safety LIMIT
+        const wrappedSql = `SELECT * FROM (${inferenceSql.value.trim()}) AS _q`;
+        const r = await axios.post('/api/tables/query', {sql: wrappedSql, limit: 1000, offset: 0});
+        inferenceRows.value = r.data.rows;
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Failed to load inference customers');
+      }
+    }
+
+    function resetInferenceSql() {
+      inferenceSql.value = _DEFAULT_INFERENCE_SQL;
+      loadInferenceRows();
+    }
+
+    async function runBatchDb() {
+      try {
+        const r = await axios.post('/api/inference/batch/db', {
+          customer_ids: selectedInference.value.length ? selectedInference.value : null
+        });
+        batchDbResults.value = r.data.results;
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Batch inference failed');
+      }
+    }
+
+    function onBatchFileChange(e) { batchFile.value = e.target.files[0]; }
+
+    async function runBatchUpload() {
+      if (!batchFile.value) return;
+      const fd = new FormData();
+      fd.append('file', batchFile.value);
+      try {
+        const r = await axios.post('/api/inference/batch/upload', fd);
+        batchUploadResults.value = r.data.results;
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Upload inference failed');
+      }
+    }
+
+    // --- db tables ---
+    const dbTables = ref([]);
+    const selectedTable = ref('customer_data');
+    const tableData = reactive({rows: null, columns: [], total: 0});
+    const tableSql = ref('');
+    const tablePage = ref(0);
+    const tableActiveSql = ref('');
+
+    async function loadDbTables() {
+      const r = await axios.get('/api/tables');
+      dbTables.value = r.data.tables;
+      tableSql.value = `SELECT * FROM ${selectedTable.value}`;
+      await loadTable();
+    }
+
+    async function loadTable() {
+      tableActiveSql.value = '';
+      tablePage.value = 0;
+      try {
+        const r = await axios.get(`/api/tables/${selectedTable.value}`, {
+          params: {limit: 100, offset: 0}
+        });
+        Object.assign(tableData, r.data);
+        tableSql.value = `SELECT * FROM ${selectedTable.value}`;
+      } catch(e) {}
+    }
+
+    async function _fetchTableSqlPage() {
+      try {
+        const r = await axios.post('/api/tables/query', {
+          sql: tableActiveSql.value,
+          limit: 100,
+          offset: tablePage.value * 100,
+        });
+        Object.assign(tableData, {rows: r.data.rows, columns: r.data.columns, total: r.data.total});
+      } catch(e) {
+        alert(e.response?.data?.detail || 'Query failed');
+      }
+    }
+
+    async function runTableSql() {
+      if (!tableSql.value.trim()) return;
+      tableActiveSql.value = tableSql.value.trim();
+      tablePage.value = 0;
+      await _fetchTableSqlPage();
+    }
+
+    async function pageTable(dir) {
+      tablePage.value += dir;
+      if (tableActiveSql.value) await _fetchTableSqlPage();
+      else await _fetchDefaultTablePage();
+    }
+
+    async function _fetchDefaultTablePage() {
+      try {
+        const r = await axios.get(`/api/tables/${selectedTable.value}`, {
+          params: {limit: 100, offset: tablePage.value * 100}
+        });
+        Object.assign(tableData, r.data);
+      } catch(e) {}
+    }
+
+    onMounted(async () => {
+      await Promise.all([loadDashboard(), loadJobs(), loadRuns(), loadDbTables(), loadDataRows(), loadRandomInferenceCustomer()]);
+    });
+
+    return {
+      tabs, activeTab, health,
+      dashCards, latestJob,
+      selectedFile, uploading, uploadMsg, dataFilter, dataSql, dataRows, dataTotalRows,
+      dataColumns, inferenceColumns,
+      dataPage, selectedRows, allSelected, autoSplitPct, sqlMode,
+      onFileChange, uploadCsv, loadDataRows, runDataSql, pageData, toggleAll, bulkSetSplit, autoSplit,
+      availableModels, trainReq, trainingRunning, activeJobId, trainingJobs,
+      jobDetail, plotData, trainMsg, trainMsgErr, trainingLogs, globalElapsed, modelElapsed, formatElapsed,
+      startTraining, cancelTraining, loadJobs, loadJobDetail, showPlots, activateModel,
+      allRuns, modelsPlotData, modelsPlotIsActive, loadRuns, showModelsPlots, deleteRun, deleteJob, switchTab,
+      inferenceMode, singleFields, singleForm, singleResult, singleCustomerId, loadRandomInferenceCustomer,
+      inferenceRows, selectedInference, allInferenceSelected, toggleAllInference,
+      inferenceSql, loadInferenceRows, resetInferenceSql,
+      batchDbResults, batchResultMap, batchFile, batchUploadResults,
+      predictSingle, runBatchDb, onBatchFileChange, runBatchUpload,
+      dbTables, selectedTable, tableData, tableSql, tablePage, tableActiveSql, loadTable, runTableSql, pageTable,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>

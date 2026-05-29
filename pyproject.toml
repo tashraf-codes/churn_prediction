@@ -1,0 +1,26 @@
+[project]
+name = "churn"
+version = "0.1.0"
+dependencies = [
+    "pandas",
+    "scikit-learn",
+    "pydantic",
+    "pyyaml",
+    "optuna",
+    "joblib",
+    "pandera",
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "alembic",
+    "plotly",
+    "python-multipart",
+    "aiofiles",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
